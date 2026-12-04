@@ -14,6 +14,6 @@
 - Comments removed during refactoring should be retained here only when they explain non-obvious behavior or project constraints; do not copy routine code narration into this file.
 - Do not commit generated `dist/` output or `tsconfig.tsbuildinfo`; check `git status` before and after validation because TypeScript may update its incremental build cache.
 - Docker Compose exposes only the application port. MongoDB should remain on the private Compose network and its persisted volume must not be reused across incompatible major versions without a dump/restore.
-- On a fresh database, set `ADMIN_PASSWORD` (at least 12 characters) before starting the server; never reintroduce a default credential. Media uploads are limited to 100 files and 20 MiB each, and server-side format checks are intentional security controls.
+- On a fresh database, set `ADMIN_PASSWORD` (at least 12 characters) before starting the server; never reintroduce a default credential. Media uploads are limited to 100 files and 1 GiB each, and server-side format checks are intentional security controls.
 - Build with `npm run build` (includes TypeScript checking); use `npm run typecheck` for a type-only pass. Docker installs from both lockfiles with `npm ci`.
 - The backend uses Express 4, so every async route handler must forward promise rejections to Express error middleware; keep this behavior when adding routes.

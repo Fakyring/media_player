@@ -523,7 +523,7 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { files: 100, fileSize: 20 * 1024 * 1024 },
+  limits: { files: 100, fileSize: 1024 * 1024 * 1024 },
 })
 
 function forwardRouteErrors(handler) {
