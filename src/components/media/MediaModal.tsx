@@ -37,8 +37,13 @@ export function MediaModal({
   canNavigatePrevious = false,
   canNavigateNext = false,
 }: MediaModalProps) {
-  const [fitMode, setFitMode] = useState<'contain' | 'video'>('contain')
+  const [fitMode, setFitMode] = useState<'contain' | 'video'>(() => item?.type === 'video' ? 'video' : 'contain')
   const [aspectRatio, setAspectRatio] = useState(16 / 9)
+
+  useEffect(() => {
+    if (!item) return
+    setFitMode(item.type === 'video' ? 'video' : 'contain')
+  }, [item?.uuid, item?.type])
 
   useEffect(() => {
     if (!open || !item || !onNavigate) return
