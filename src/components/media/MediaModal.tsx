@@ -78,12 +78,38 @@ export function MediaModal({
     const url = new URL(window.location.href)
     url.search = ''
     url.hash = `/media/${encodeURIComponent(item.uuid)}`
-    try {
-      await navigator.clipboard.writeText(url.href)
-      setShareResult({ uuid: item.uuid, url: url.href, copied: true })
-    } catch {
-      setShareResult({ uuid: item.uuid, url: url.href, copied: false })
+    let copied = false
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(url.href)
+        copied = true
+      } catch {
+        // Try the same fallback used on HTTP, where Clipboard API is unavailable.
+      }
     }
+
+    if (!copied) {
+      const previousFocus = document.activeElement
+      const field = document.createElement('textarea')
+      field.value = url.href
+      field.readOnly = true
+      field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none'
+      document.body.appendChild(field)
+
+      try {
+        field.focus({ preventScroll: true })
+        field.select()
+        field.setSelectionRange(0, field.value.length)
+        copied = document.execCommand('copy')
+      } catch {
+        // Leave the manual copy field available if the browser blocks both methods.
+      } finally {
+        field.remove()
+        if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true })
+      }
+    }
+
+    setShareResult({ uuid: item.uuid, url: url.href, copied })
   }
 
   return (
