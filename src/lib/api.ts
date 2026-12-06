@@ -1,6 +1,6 @@
 /** @file API helpers for the MongoDB-backed media backend. */
 
-import type { AuthResponse, AuthUser, MediaListResponse } from '../types/media'
+import type { AuthResponse, AuthUser, MediaItem, MediaListResponse } from '../types/media'
 
 const API_BASE = '/api'
 
@@ -112,6 +112,15 @@ export async function fetchMediaFile(src: string): Promise<string> {
     throw await parseError(res, 'Failed to fetch media file')
   }
   return URL.createObjectURL(await res.blob())
+}
+
+export async function fetchMediaItem(mediaUuid: string): Promise<MediaItem> {
+  const res = await apiFetch(`${API_BASE}/media/${encodeURIComponent(mediaUuid)}`)
+  if (!res.ok) {
+    throw await parseError(res, 'Не удалось загрузить медиа')
+  }
+
+  return (await res.json()) as MediaItem
 }
 
 export async function getFavorites(): Promise<string[]> {

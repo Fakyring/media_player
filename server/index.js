@@ -398,6 +398,37 @@ async function ensureAdminUser() {
   })
 }
 
+async function toMediaItem(item, viewer, authorName) {
+  const categories = Array.isArray(item.categories) ? item.categories : []
+  let fileModifiedAt = item.fileModifiedAt || null
+  try {
+    const fileStats = await fsp.stat(getMediaFilePath(item))
+    fileModifiedAt = fileModifiedAt || fileStats.mtime
+  } catch {
+    // Missing files are reported separately by the media file route.
+  }
+
+  return {
+    id: item.uuid,
+    uuid: item.uuid,
+    type: item.type,
+    extension: item.extension,
+    title: item.title,
+    categories,
+    albumUuid: item.albumUuid || null,
+    categoryId: categories[0] || 'uncategorized',
+    isPublic: Boolean(item.isPublic),
+    src: `/api/media/${item.uuid}/file`,
+    thumbnailSrc: item.type === 'image' ? `/api/media/${item.uuid}/thumbnail` : undefined,
+    authorUuid: item.authorUuid,
+    authorName: authorName || 'Unknown',
+    canEdit: canEditMedia(item, viewer),
+    createdAt: item.createdAt,
+    fileModifiedAt,
+    updatedAt: item.updatedAt,
+  }
+}
+
 async function buildMediaList(viewer) {
   const mediaDocs = await Media.find({}).sort({ createdAt: -1 }).lean().exec()
   const visibleDocs = mediaDocs.filter((item) => canViewMedia(item, viewer))
@@ -425,33 +456,7 @@ async function buildMediaList(viewer) {
       categoryMap.set(category, existing)
     }
 
-    let fileModifiedAt = item.fileModifiedAt || null
-    try {
-      const fileStats = await fsp.stat(getMediaFilePath(item))
-      fileModifiedAt = fileModifiedAt || fileStats.mtime
-    } catch {
-      // Missing files are reported separately by the media file route.
-    }
-
-    return {
-      id: item.uuid,
-      uuid: item.uuid,
-      type: item.type,
-      extension: item.extension,
-      title: item.title,
-      categories,
-      albumUuid: item.albumUuid || null,
-      categoryId: categories[0] || 'uncategorized',
-      isPublic: Boolean(item.isPublic),
-      src: `/api/media/${item.uuid}/file`,
-      thumbnailSrc: item.type === 'image' ? `/api/media/${item.uuid}/thumbnail` : undefined,
-      authorUuid: item.authorUuid,
-      authorName: authorMap.get(item.authorUuid) || 'Unknown',
-      canEdit: canEditMedia(item, viewer),
-      createdAt: item.createdAt,
-      fileModifiedAt,
-      updatedAt: item.updatedAt,
-    }
+    return toMediaItem(item, viewer, authorMap.get(item.authorUuid))
   }))
 
   const albumDocs = await Album.find({ uuid: { $in: mappedItems.map((item) => item.albumUuid).filter(Boolean) } })
@@ -672,6 +677,16 @@ app.get('/api/media', async (req, res) => {
     console.error('Failed to build media list', error)
     res.status(500).json({ error: 'Failed to build media list' })
   }
+})
+
+app.get('/api/media/:mediaUuid', async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store')
+  const media = await Media.findOne({ uuid: req.params.mediaUuid }).lean().exec()
+  if (!media) return res.status(404).json({ error: 'Media not found' })
+  const viewer = req.currentUser || null
+  if (!canViewMedia(media, viewer)) return res.status(403).json({ error: 'Access denied' })
+  const author = await User.findOne({ uuid: media.authorUuid }).select({ name: 1, _id: 0 }).lean().exec()
+  res.json(await toMediaItem(media, viewer, author?.name))
 })
 
 app.get('/api/media/:mediaUuid/file', async (req, res) => {

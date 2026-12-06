@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { MediaItem } from '../../types/media'
 import { MediaPlayer } from './MediaPlayer'
-import { ChevronLeft, ChevronRight, X, Star } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Link, X, Star } from 'lucide-react'
 
 /**
  * Props for MediaModal component.
@@ -39,6 +39,11 @@ export function MediaModal({
 }: MediaModalProps) {
   const [fitMode, setFitMode] = useState<'contain' | 'video'>(() => item?.type === 'video' ? 'video' : 'contain')
   const [aspectRatio, setAspectRatio] = useState(16 / 9)
+  const [shareResult, setShareResult] = useState<{ uuid: string; url: string; copied: boolean } | null>(null)
+
+  useEffect(() => {
+    setShareResult(null)
+  }, [open, item?.uuid])
 
   useEffect(() => {
     if (!item) return
@@ -67,6 +72,19 @@ export function MediaModal({
 
   const favorite = isFavorite(item.id)
   const fittedWidth = `min(95vw, ${Math.max(0.5, aspectRatio) * 82}vh)`
+  const currentShareResult = shareResult?.uuid === item.uuid ? shareResult : null
+
+  const copyLink = async () => {
+    const url = new URL(window.location.href)
+    url.search = ''
+    url.hash = `/media/${encodeURIComponent(item.uuid)}`
+    try {
+      await navigator.clipboard.writeText(url.href)
+      setShareResult({ uuid: item.uuid, url: url.href, copied: true })
+    } catch {
+      setShareResult({ uuid: item.uuid, url: url.href, copied: false })
+    }
+  }
 
   return (
     <div
@@ -78,14 +96,14 @@ export function MediaModal({
         className={`relative flex ${fitMode === 'video' && item.type === 'video' ? 'max-h-[95vh]' : 'h-full w-full max-w-5xl'} flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl shadow-black/80`}
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-2.5">
-          <div className="flex min-w-0 flex-col">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-2.5">
+          <div className="flex min-w-0 max-w-full flex-col">
             <h2 className="truncate text-sm font-medium text-slate-100">{item.title}</h2>
             <p className="truncate text-xs text-slate-400">
               {item.type === 'video' ? 'Видео' : 'Картинка'} • {item.categories.join(', ') || 'Без категории'} • Автор: {item.authorName}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {item.type === 'video' && (
               <div className="flex rounded-full bg-slate-900 p-0.5" aria-label="Масштаб видео">
                 <button
@@ -106,6 +124,18 @@ export function MediaModal({
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => void copyLink()}
+              aria-label={currentShareResult?.copied ? 'Ссылка скопирована' : 'Копировать ссылку'}
+              title="Копировать ссылку"
+              className="inline-flex h-8 items-center justify-center gap-1 rounded-full bg-slate-900 px-3 text-xs text-slate-200 hover:bg-slate-800"
+            >
+              {currentShareResult?.copied ? <Check className="h-4 w-4" /> : <Link className="h-4 w-4" />}
+              <span className="sr-only sm:not-sr-only" role="status">
+                {currentShareResult?.copied ? 'Скопировано' : 'Копировать ссылку'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => onToggleFavorite(item.id)}
@@ -130,6 +160,21 @@ export function MediaModal({
             </button>
           </div>
         </header>
+
+        {currentShareResult && !currentShareResult.copied && (
+          <label className="block border-b border-slate-800 px-4 py-3 text-xs text-slate-300">
+            Скопируйте ссылку вручную
+            <input
+              type="text"
+              readOnly
+              autoFocus
+              value={currentShareResult.url}
+              onFocus={(event) => event.currentTarget.select()}
+              onClick={(event) => event.currentTarget.select()}
+              className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100"
+            />
+          </label>
+        )}
 
         <div
           style={fitMode === 'video' && item.type === 'video' ? { aspectRatio, maxHeight: '82vh' } : undefined}
